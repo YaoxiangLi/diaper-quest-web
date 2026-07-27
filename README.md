@@ -6,4 +6,4 @@ are not stored here.
 
 Play at: https://yaoxiangli.github.io/diaper-quest-web/
 
-Current release: **v0.9.0**
+Current release: **v0.10.0**
