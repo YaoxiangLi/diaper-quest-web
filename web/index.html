@@ -3,17 +3,17 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-	<meta name="theme-color" content="#241923">
+	<meta name="theme-color" content="#fff1dd">
 	<title>Diaper Quest: Baby vs. The World</title>
 	<style>
 		:root {
-			color-scheme: dark;
-			--plum: #241923;
-			--plum-soft: #352431;
-			--cream: #fff5df;
-			--rose: #c77b91;
-			--gold: #e2b866;
-			--gold-light: #ffe2a0;
+			color-scheme: light;
+			--plum: #4c2b45;
+			--plum-soft: #8a6680;
+			--cream: #fff1dd;
+			--card: #fff8ec;
+			--pink: #ff7f9f;
+			--track: #f3dfd2;
 		}
 		* { box-sizing: border-box; }
 		html, body, #canvas {
@@ -26,8 +26,7 @@
 		}
 		body {
 			overflow: hidden;
-			background:
-				radial-gradient(circle at 50% 35%, #6c4858 0, #352431 36%, #1a1119 100%);
+			background: var(--cream);
 			touch-action: none;
 			overscroll-behavior: none;
 		}
@@ -50,9 +49,7 @@
 				max(18px, env(safe-area-inset-right))
 				max(18px, env(safe-area-inset-bottom))
 				max(18px, env(safe-area-inset-left));
-			background:
-				linear-gradient(140deg, rgba(255, 226, 160, .09), transparent 38%),
-				radial-gradient(circle at 50% 25%, #71505f 0, #352431 43%, #1a1119 100%);
+			background: var(--cream);
 			visibility: hidden;
 		}
 		#status-splash {
@@ -61,34 +58,27 @@
 			max-width: 100%;
 			max-height: min(70vh, 720px);
 			object-fit: contain;
-			border: 1px solid rgba(255, 226, 160, .5);
-			border-radius: clamp(10px, 2vw, 22px);
-			box-shadow:
-				0 18px 56px rgba(11, 5, 10, .55),
-				0 0 0 5px rgba(199, 123, 145, .12);
 		}
 		#status-splash.show-image--false { display: none; }
-		#status-splash.use-filter--false { image-rendering: pixelated; }
 		#loading-card {
 			width: min(620px, 92vw);
 			padding: 14px clamp(18px, 4vw, 30px) 16px;
-			border: 1px solid rgba(226, 184, 102, .7);
-			border-radius: 16px;
-			background: rgba(36, 25, 35, .94);
-			box-shadow: 0 10px 30px rgba(8, 3, 8, .35);
-			color: var(--cream);
+			border-radius: 24px;
+			background: var(--card);
+			box-shadow: 0 8px 0 #ecd2c4, 0 18px 34px rgba(120, 70, 60, .18);
+			color: var(--plum);
 			font-family: "Segoe UI", "Noto Sans SC", system-ui, sans-serif;
 			text-align: center;
 		}
 		#loading-title {
 			margin-bottom: 9px;
-			color: var(--gold-light);
+			font-weight: 800;
 			font-size: clamp(17px, 2.6vw, 23px);
 			letter-spacing: .04em;
 		}
 		#loading-copy {
 			margin-top: 9px;
-			color: #dca9b8;
+			color: var(--plum-soft);
 			font-size: clamp(13px, 2vw, 16px);
 		}
 		#status-progress {
@@ -96,24 +86,24 @@
 			width: 100%;
 			height: 16px;
 			overflow: hidden;
-			border: 1px solid rgba(255, 226, 160, .72);
+			border: 0;
 			border-radius: 999px;
-			background: #1d131c;
+			background: var(--track);
 		}
-		#status-progress::-webkit-progress-bar { background: #1d131c; }
+		#status-progress::-webkit-progress-bar { background: var(--track); }
 		#status-progress::-webkit-progress-value {
 			border-radius: 999px;
-			background: linear-gradient(90deg, var(--rose), var(--gold-light));
+			background: var(--pink);
 		}
 		#status-progress::-moz-progress-bar {
 			border-radius: 999px;
-			background: linear-gradient(90deg, var(--rose), var(--gold-light));
+			background: var(--pink);
 		}
 		#status-notice {
 			display: none;
 			max-height: 34vh;
 			overflow: auto;
-			color: #ffd9df;
+			color: #b3264a;
 			font-size: 15px;
 			line-height: 1.45;
 			white-space: pre-line;
@@ -142,9 +132,17 @@
 	</div>
 	<script src="index.js"></script>
 	<script>
-	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":15030584,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":29848128,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const GODOT_THREADS_ENABLED = false;
 	const engine = new Engine(GODOT_CONFIG);
+
+	// Godot starts a looping sound again only after it has ended, which leaves a gap and
+	// pulls the two halves of a tune apart. The browser can loop the long ones, the music, itself.
+	const startSound = AudioBufferSourceNode.prototype.start;
+	AudioBufferSourceNode.prototype.start = function (...when) {
+		this.loop = this.buffer !== null && this.buffer.duration > 8;
+		startSound.apply(this, when);
+	};
 
 	(() => {
 		const overlay = document.getElementById("status");
