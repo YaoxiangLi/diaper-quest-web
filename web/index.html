@@ -132,9 +132,41 @@
 	</div>
 	<script src="index.js"></script>
 	<script>
-	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":30253236,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":39412144,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const GODOT_THREADS_ENABLED = false;
 	const engine = new Engine(GODOT_CONFIG);
+
+	// Godot draws on a hidden second screen and copies that to the page at the end of every
+	// frame. Before it copies, it asks the browser a question that is only answered once the
+	// graphics driver has caught up, so the game and the driver take turns when they could work
+	// side by side. That halved the frame rate in a crowd. Nothing needs the second screen, so
+	// take it away: Godot then draws straight on the page and has nothing to copy or ask.
+	const getContext = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, wishes) {
+		if (kind !== 'webgl2' || !wishes || !wishes.explicitSwapControl) {
+			return getContext.call(this, kind, wishes);
+		}
+		const gl = getContext.call(this, kind, Object.assign({}, wishes, { preserveDrawingBuffer: false }));
+		let screens;
+		Object.defineProperty(this, 'GLctxObject', {
+			configurable: true,
+			get: () => screens,
+			set: (made) => {
+				screens = made;
+				// The second screen is made right after this, in the same go.
+				queueMicrotask(() => {
+					if (!made || !made.defaultFbo) {
+						return;
+					}
+					gl.deleteFramebuffer(made.defaultFbo);
+					gl.deleteTexture(made.defaultColorTarget);
+					gl.deleteRenderbuffer(made.defaultDepthTarget);
+					made.defaultFbo = made.defaultColorTarget = made.defaultDepthTarget = null;
+				});
+			},
+		});
+		return gl;
+	};
 
 	// Godot starts a looping sound again only after it has ended, which leaves a gap and
 	// pulls the two halves of a tune apart. The browser can loop the long ones, the music, itself.
