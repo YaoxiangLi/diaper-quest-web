@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#fff1dd">
+	<title>Diaper Quest: Baby vs. The World</title>
+	<style>
+		:root {
+			color-scheme: light;
+			--plum: #4c2b45;
+			--plum-soft: #8a6680;
+			--cream: #fff1dd;
+			--card: #fff8ec;
+			--pink: #ff7f9f;
+			--track: #f3dfd2;
+		}
+		* { box-sizing: border-box; }
+		html, body, #canvas {
+			width: 100%;
+			height: 100%;
+			min-height: 100%;
+			margin: 0;
+			padding: 0;
+			border: 0;
+		}
+		body {
+			overflow: hidden;
+			background: var(--cream);
+			touch-action: none;
+			overscroll-behavior: none;
+		}
+		#canvas {
+			display: block;
+			min-height: 100dvh;
+			outline: none;
+		}
+		#status {
+			position: fixed;
+			inset: 0;
+			z-index: 10;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: clamp(12px, 2.2vh, 22px);
+			padding:
+				max(18px, env(safe-area-inset-top))
+				max(18px, env(safe-area-inset-right))
+				max(18px, env(safe-area-inset-bottom))
+				max(18px, env(safe-area-inset-left));
+			background: var(--cream);
+			visibility: hidden;
+		}
+		#status-splash {
+			display: block;
+			width: min(92vw, 1280px);
+			max-width: 100%;
+			max-height: min(70vh, 720px);
+			object-fit: contain;
+		}
+		#status-splash.show-image--false { display: none; }
+		#loading-card {
+			width: min(620px, 92vw);
+			padding: 14px clamp(18px, 4vw, 30px) 16px;
+			border-radius: 24px;
+			background: var(--card);
+			box-shadow: 0 8px 0 #ecd2c4, 0 18px 34px rgba(120, 70, 60, .18);
+			color: var(--plum);
+			font-family: "Segoe UI", "Noto Sans SC", system-ui, sans-serif;
+			text-align: center;
+		}
+		#loading-title {
+			margin-bottom: 9px;
+			font-weight: 800;
+			font-size: clamp(17px, 2.6vw, 23px);
+			letter-spacing: .04em;
+		}
+		#loading-copy {
+			margin-top: 9px;
+			color: var(--plum-soft);
+			font-size: clamp(13px, 2vw, 16px);
+		}
+		#status-progress {
+			display: none;
+			width: 100%;
+			height: 16px;
+			overflow: hidden;
+			border: 0;
+			border-radius: 999px;
+			background: var(--track);
+		}
+		#status-progress::-webkit-progress-bar { background: var(--track); }
+		#status-progress::-webkit-progress-value {
+			border-radius: 999px;
+			background: var(--pink);
+		}
+		#status-progress::-moz-progress-bar {
+			border-radius: 999px;
+			background: var(--pink);
+		}
+		#status-notice {
+			display: none;
+			max-height: 34vh;
+			overflow: auto;
+			color: #b3264a;
+			font-size: 15px;
+			line-height: 1.45;
+			white-space: pre-line;
+		}
+		@media (orientation: portrait), (max-height: 520px) {
+			#status { gap: 10px; }
+			#status-splash { max-height: 54vh; }
+			#loading-card { padding-block: 11px 12px; }
+		}
+	</style>
+	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+	<canvas id="canvas" tabindex="0">Your browser does not support the canvas tag.</canvas>
+	<noscript>This game needs JavaScript enabled.</noscript>
+	<div id="status" aria-live="polite">
+		<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+		<div id="loading-card">
+			<div id="loading-title">Diaper Quest · 尿不湿勇闯世界</div>
+			<progress id="status-progress"></progress>
+			<div id="loading-copy">Packing the diaper bag… · 正在整理冒险背包……</div>
+			<div id="status-notice"></div>
+		</div>
+	</div>
+	<script src="index.js"></script>
+	<script>
+	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":32479792,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const GODOT_THREADS_ENABLED = false;
+	const engine = new Engine(GODOT_CONFIG);
+
+	// Godot draws on a hidden second screen and copies that to the page at the end of every
+	// frame. Before it copies, it asks the browser a question that is only answered once the
+	// graphics driver has caught up, so the game and the driver take turns when they could work
+	// side by side. That halved the frame rate in a crowd. Nothing needs the second screen, so
+	// take it away: Godot then draws straight on the page and has nothing to copy or ask.
+	const getContext = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, wishes) {
+		if (kind !== 'webgl2' || !wishes || !wishes.explicitSwapControl) {
+			return getContext.call(this, kind, wishes);
+		}
+		const gl = getContext.call(this, kind, Object.assign({}, wishes, { preserveDrawingBuffer: false }));
+		let screens;
+		Object.defineProperty(this, 'GLctxObject', {
+			configurable: true,
+			get: () => screens,
+			set: (made) => {
+				screens = made;
+				// The second screen is made right after this, in the same go.
+				queueMicrotask(() => {
+					if (!made || !made.defaultFbo) {
+						return;
+					}
+					gl.deleteFramebuffer(made.defaultFbo);
+					gl.deleteTexture(made.defaultColorTarget);
+					gl.deleteRenderbuffer(made.defaultDepthTarget);
+					made.defaultFbo = made.defaultColorTarget = made.defaultDepthTarget = null;
+				});
+			},
+		});
+		return gl;
+	};
+
+	// Godot starts a looping sound again only after it has ended, which leaves a gap and
+	// pulls the two halves of a tune apart. The browser can loop the long ones, the music, itself.
+	const startSound = AudioBufferSourceNode.prototype.start;
+	AudioBufferSourceNode.prototype.start = function (...when) {
+		this.loop = this.buffer !== null && this.buffer.duration > 8;
+		startSound.apply(this, when);
+	};
+
+	(() => {
+		const overlay = document.getElementById("status");
+		const progress = document.getElementById("status-progress");
+		const notice = document.getElementById("status-notice");
+		const loadingCopy = document.getElementById("loading-copy");
+		let initializing = true;
+
+		function show(mode) {
+			if (!initializing) return;
+			overlay.style.visibility = "visible";
+			progress.style.display = mode === "progress" ? "block" : "none";
+			notice.style.display = mode === "notice" ? "block" : "none";
+			loadingCopy.style.display = mode === "notice" ? "none" : "block";
+		}
+
+		function fail(error) {
+			console.error(error);
+			notice.textContent = error instanceof Error ? error.message : String(error);
+			show("notice");
+			initializing = false;
+		}
+
+		const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+		if (missing.length) {
+			fail("This browser is missing features required by the game:\n" + missing.join("\n"));
+			return;
+		}
+
+		show("progress");
+		engine.startGame({
+			onProgress(current, total) {
+				if (current > 0 && total > 0) {
+					progress.value = current;
+					progress.max = total;
+				} else {
+					progress.removeAttribute("value");
+					progress.removeAttribute("max");
+				}
+			},
+		}).then(() => {
+			initializing = false;
+			overlay.remove();
+		}, fail);
+	})();
+	</script>
+</body>
+</html>
+
